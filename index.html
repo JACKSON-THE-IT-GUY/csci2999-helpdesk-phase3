@@ -1,0 +1,590 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>IT Help Desk — Phase 3</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #edf2f8;
+        color: #14263b;
+        font: 16px system-ui, sans-serif;
+      }
+      main {
+        max-width: 970px;
+        margin: auto;
+        padding: 28px 24px;
+      }
+      .topbar {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 22px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 34px;
+      }
+      h2 {
+        margin: 0 0 14px;
+        font-size: 21px;
+      }
+      h3 {
+        margin: 0 0 8px;
+        font-size: 17px;
+      }
+      section {
+        background: white;
+        border: 1px solid #cdd7e3;
+        border-radius: 12px;
+        padding: 18px;
+        margin-bottom: 16px;
+      }
+      .fields,
+      .reports,
+      .kb-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 12px;
+      }
+      label {
+        display: block;
+        font-weight: 600;
+      }
+      input,
+      select,
+      textarea,
+      button {
+        font: inherit;
+        padding: 8px;
+        border: 1px solid #8294a9;
+        border-radius: 6px;
+      }
+      input,
+      select,
+      textarea {
+        width: 100%;
+        margin: 4px 0 10px;
+        background: white;
+      }
+      button {
+        cursor: pointer;
+        background: #124c81;
+        color: white;
+      }
+      button.secondary {
+        background: #475569;
+      }
+      button.escalate-btn {
+        background: #b45309;
+        border-color: #92400e;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+      }
+      td,
+      th {
+        padding: 8px;
+        border-bottom: 1px solid #dce4ed;
+      }
+      .queue {
+        overflow: auto;
+      }
+      .queue button {
+        white-space: nowrap;
+      }
+      .badge {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .badge-escalated {
+        background: #fef3c7;
+        color: #92400e;
+        border: 1px solid #f59e0b;
+      }
+      .badge-normal {
+        background: #e2e8f0;
+        color: #334155;
+      }
+      .escalation-box {
+        margin-top: 16px;
+        padding-top: 16px;
+        border-top: 2px dashed #cbd5e1;
+      }
+      .handoff-log {
+        background: #f8fafc;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        padding: 10px 12px;
+        margin-top: 10px;
+        font-size: 14px;
+      }
+      .handoff-log ul {
+        margin: 6px 0 0;
+        padding-left: 18px;
+      }
+      .kb-card {
+        background: #f8fafc;
+        border: 1px solid #dce4ed;
+        border-radius: 8px;
+        padding: 12px;
+        font-size: 14px;
+      }
+      .kb-card ul {
+        margin: 4px 0 10px;
+        padding-left: 18px;
+      }
+      output {
+        display: block;
+        margin-top: 8px;
+        color: #175339;
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="topbar">
+        <h1>IT Help Desk</h1>
+        <button type="button" class="secondary" id="reset-demo">
+          Reset sample tickets
+        </button>
+      </div>
+
+      <section class="queue">
+        <h2>Ticket queue</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Issue</th>
+              <th>Technician</th>
+              <th>Priority</th>
+              <th>Status</th>
+              <th>Escalation</th>
+            </tr>
+          </thead>
+          <tbody id="queue"></tbody>
+        </table>
+      </section>
+
+      <section id="editor">
+        <h2 id="form-heading">New ticket</h2>
+        <form id="ticket-form">
+          <label>Issue<input name="title" required maxlength="100" /></label>
+          <div class="fields">
+            <label
+              >Technician<select name="tech">
+                <option>Unassigned</option>
+                <option>Service Desk</option>
+                <option>Desktop Support</option>
+                <option>Network Support</option>
+              </select></label
+            >
+            <label
+              >Priority<select name="priority">
+                <option>Low</option>
+                <option>Medium</option>
+                <option>High</option>
+              </select></label
+            >
+            <label
+              >Status<select name="status">
+                <option>Open</option>
+                <option>In Progress</option>
+                <option>Resolved</option>
+              </select></label
+            >
+          </div>
+          <label>Notes<textarea name="notes" rows="3"></textarea></label>
+          <button type="submit">Save ticket</button>
+          <button type="button" class="secondary" id="new">New ticket</button>
+          <output role="status"></output>
+        </form>
+
+        <div id="escalation-panel" class="escalation-box" hidden>
+          <h3>Escalate ticket</h3>
+          <p style="margin: 0 0 10px; font-size: 14px; color: #475569">
+            Reassigns this ticket to a higher-tier team while preserving existing
+            notes and status.
+          </p>
+          <div class="fields">
+            <label
+              >Escalate to<select id="esc-target">
+                <option>Desktop Support</option>
+                <option>Network Support</option>
+              </select></label
+            >
+            <label
+              >Escalation reason<input
+                id="esc-reason"
+                placeholder="e.g., Multiple users offline on Floor 2"
+                maxlength="140"
+            /></label>
+          </div>
+          <label
+            >Initial checks completed (handoff summary)<textarea
+              id="esc-checks"
+              rows="2"
+              placeholder="e.g., Verified local cable, flushed DNS, confirmed issue affects entire subnet"
+            ></textarea
+          ></label>
+          <button type="button" class="escalate-btn" id="escalate-btn">
+            Escalate Ticket
+          </button>
+
+          <div id="handoff-history" class="handoff-log" hidden></div>
+        </div>
+      </section>
+
+      <section>
+        <h2>Ticket summary</h2>
+        <div class="reports" id="summary"></div>
+      </section>
+
+      <section>
+        <h2>Starter knowledge base</h2>
+        <div class="kb-grid">
+          <article class="kb-card">
+            <h3>1. Password Reset</h3>
+            <strong>Initial Checks:</strong>
+            <ul>
+              <li>Verify user identity and account username.</li>
+              <li>Check if Caps Lock is enabled or keyboard layout changed.</li>
+              <li>Confirm whether account is locked due to failed logins.</li>
+            </ul>
+            <strong>When to Escalate:</strong>
+            <ul>
+              <li>
+                Escalate to <em>Desktop Support</em> or <em>System Admin</em> if
+                account lockout persists after reset or admin privileges are
+                restricted.
+              </li>
+            </ul>
+          </article>
+
+          <article class="kb-card">
+            <h3>2. Slow Computer</h3>
+            <strong>Initial Checks:</strong>
+            <ul>
+              <li>Restart workstation and check uptime.</li>
+              <li>Inspect Task Manager for high CPU, RAM, or disk usage.</li>
+              <li>Verify available free storage space (at least 15% free).</li>
+            </ul>
+            <strong>When to Escalate:</strong>
+            <ul>
+              <li>
+                Escalate to <em>Desktop Support</em> if hardware diagnostics
+                fail, disk usage stays at 100%, or OS corruption is suspected.
+              </li>
+            </ul>
+          </article>
+
+          <article class="kb-card">
+            <h3>3. Internet Connection Issue</h3>
+            <strong>Initial Checks:</strong>
+            <ul>
+              <li>Check Wi-Fi toggle, airplane mode, or Ethernet cable link.</li>
+              <li>Test whether other websites or local resources load.</li>
+              <li>Run network troubleshooter or renew IP configuration.</li>
+            </ul>
+            <strong>When to Escalate:</strong>
+            <ul>
+              <li>
+                Escalate to <em>Network Support</em> immediately if multiple
+                users are affected, gateway ping fails, or switch/AP outage is
+                suspected.
+              </li>
+            </ul>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      const key = "phase3-helpdesk-tickets-v1";
+      const createSamples = () => [
+        {
+          id: 1,
+          title: "Password reset",
+          tech: "Unassigned",
+          priority: "Low",
+          status: "Open",
+          notes: "User requests a password reset.",
+          escalated: false,
+          escalations: [],
+        },
+        {
+          id: 2,
+          title: "Slow computer",
+          tech: "Unassigned",
+          priority: "Low",
+          status: "Open",
+          notes: "User reports slow performance.",
+          escalated: false,
+          escalations: [],
+        },
+        {
+          id: 3,
+          title: "Internet connection issue",
+          tech: "Unassigned",
+          priority: "Low",
+          status: "Open",
+          notes: "User reports loss of connectivity.",
+          escalated: false,
+          escalations: [],
+        },
+      ];
+
+      let tickets = JSON.parse(localStorage.getItem(key)) ?? createSamples();
+      let editing = null;
+
+      const form = document.querySelector("#ticket-form");
+      const message = form.querySelector("output");
+      const escPanel = document.querySelector("#escalation-panel");
+      const escHistory = document.querySelector("#handoff-history");
+      const ticketId = (id) => "HD-" + String(id).padStart(3, "0");
+
+      function persist(nextTickets) {
+        try {
+          localStorage.setItem(key, JSON.stringify(nextTickets));
+          tickets = nextTickets;
+          return true;
+        } catch {
+          message.textContent =
+            "Your browser blocked local storage. Enable it to save tickets.";
+          return false;
+        }
+      }
+
+      function renderHandoffHistory(ticket) {
+        if (!ticket || !ticket.escalations || ticket.escalations.length === 0) {
+          escHistory.hidden = true;
+          escHistory.replaceChildren();
+          return;
+        }
+        escHistory.hidden = false;
+        escHistory.replaceChildren();
+        const heading = document.createElement("strong");
+        heading.textContent = "Escalation handoff log:";
+        const list = document.createElement("ul");
+        for (const entry of ticket.escalations) {
+          const item = document.createElement("li");
+          item.textContent = `[${entry.timestamp}] ${entry.from} → ${entry.to} (Status kept: ${entry.statusAtHandoff}) — Reason: ${entry.reason} | Checks: ${entry.checks}`;
+          list.append(item);
+        }
+        escHistory.append(heading, list);
+      }
+
+      function openEditor(ticket) {
+        editing = ticket?.id ?? null;
+        form.reset();
+        message.textContent = "";
+        document.querySelector("#form-heading").textContent = ticket
+          ? "Edit " + ticketId(ticket.id)
+          : "New ticket";
+
+        if (ticket) {
+          for (const field of ["title", "tech", "priority", "status", "notes"]) {
+            form.elements.namedItem(field).value = ticket[field];
+          }
+          escPanel.hidden = false;
+          document.querySelector("#esc-reason").value = "";
+          document.querySelector("#esc-checks").value = "";
+          if (ticket.tech === "Desktop Support") {
+            document.querySelector("#esc-target").value = "Network Support";
+          }
+          renderHandoffHistory(ticket);
+          form.elements.namedItem("title").focus();
+        } else {
+          escPanel.hidden = true;
+          renderHandoffHistory(null);
+        }
+      }
+
+      function render() {
+        const queue = document.querySelector("#queue");
+        queue.replaceChildren();
+        for (const ticket of tickets) {
+          const row = queue.insertRow();
+          const button = document.createElement("button");
+          button.textContent = ticketId(ticket.id);
+          button.addEventListener("click", () => openEditor(ticket));
+          row.insertCell().append(button);
+
+          for (const value of [
+            ticket.title,
+            ticket.tech,
+            ticket.priority,
+            ticket.status,
+          ]) {
+            row.insertCell().textContent = value;
+          }
+
+          const escCell = row.insertCell();
+          const badge = document.createElement("span");
+          badge.className = ticket.escalated
+            ? "badge badge-escalated"
+            : "badge badge-normal";
+          badge.textContent = ticket.escalated ? "Escalated" : "Standard";
+          escCell.append(badge);
+        }
+
+        const summary = document.querySelector("#summary");
+        summary.replaceChildren();
+
+        for (const [heading, field] of [
+          ["By status", "status"],
+          ["By priority", "priority"],
+        ]) {
+          const group = document.createElement("div");
+          const label = document.createElement("strong");
+          label.textContent = heading;
+          group.append(label);
+          for (const option of form.elements.namedItem(field).options) {
+            const count = tickets.filter(
+              (ticket) => ticket[field] === option.value,
+            ).length;
+            const line = document.createElement("div");
+            line.textContent = option.value + ": " + count;
+            group.append(line);
+          }
+          summary.append(group);
+        }
+
+        // Escalation count report section
+        const escGroup = document.createElement("div");
+        const escLabel = document.createElement("strong");
+        escLabel.textContent = "Escalations";
+        const escCountLine = document.createElement("div");
+        const escalatedTotal = tickets.filter((t) => t.escalated).length;
+        escCountLine.textContent = "Escalated tickets: " + escalatedTotal;
+        const standardCountLine = document.createElement("div");
+        standardCountLine.textContent =
+          "Standard tickets: " + (tickets.length - escalatedTotal);
+        escGroup.append(escLabel, escCountLine, standardCountLine);
+        summary.append(escGroup);
+      }
+
+      document
+        .querySelector("#new")
+        .addEventListener("click", () => openEditor(null));
+
+      document.querySelector("#reset-demo").addEventListener("click", () => {
+        const fresh = createSamples();
+        if (persist(fresh)) {
+          openEditor(null);
+          render();
+          message.textContent = "Sample tickets reset.";
+        }
+      });
+
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const values = Object.fromEntries(new FormData(form));
+        values.title = values.title.trim();
+        if (!values.title) {
+          message.textContent = "Enter an issue title.";
+          return;
+        }
+        const existing = tickets.find((t) => t.id === editing);
+        const id =
+          editing ?? Math.max(0, ...tickets.map((ticket) => ticket.id)) + 1;
+        const ticket = {
+          id,
+          ...values,
+          escalated: existing?.escalated ?? false,
+          escalations: existing?.escalations ?? [],
+        };
+        const next =
+          editing === null
+            ? [...tickets, ticket]
+            : tickets.map((item) => (item.id === id ? ticket : item));
+
+        if (persist(next)) {
+          openEditor(ticket);
+          render();
+          message.textContent = "Saved " + ticketId(id) + ".";
+        }
+      });
+
+      document.querySelector("#escalate-btn").addEventListener("click", () => {
+        if (editing === null) return;
+        const current = tickets.find((t) => t.id === editing);
+        if (!current) return;
+
+        const targetTeam = document.querySelector("#esc-target").value;
+        const reason = document.querySelector("#esc-reason").value.trim();
+        const checks = document.querySelector("#esc-checks").value.trim();
+
+        if (!reason) {
+          message.textContent = "Enter an escalation reason before escalating.";
+          return;
+        }
+        if (!checks) {
+          message.textContent =
+            "Record the initial checks completed for the receiving technician.";
+          return;
+        }
+
+        // Preserve current form edits (notes & status) while escalating
+        const currentNotes = form.elements.namedItem("notes").value.trim();
+        const currentStatus = form.elements.namedItem("status").value;
+        const currentPriority = form.elements.namedItem("priority").value;
+        const currentTitle = form.elements.namedItem("title").value.trim();
+        const previousTech = form.elements.namedItem("tech").value;
+
+        const timestamp = new Date().toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+
+        const handoffRecord = {
+          timestamp,
+          from: previousTech,
+          to: targetTeam,
+          reason,
+          checks,
+          statusAtHandoff: currentStatus,
+        };
+
+        const appendedNote = `${currentNotes ? currentNotes + "\n" : ""}[ESCALATED ${timestamp} -> ${targetTeam}] Reason: ${reason} | Initial checks: ${checks}`;
+
+        const updatedTicket = {
+          ...current,
+          title: currentTitle || current.title,
+          tech: targetTeam,
+          priority: currentPriority,
+          status: currentStatus, // Preserves existing status
+          notes: appendedNote, // Preserves existing notes + appends handoff
+          escalated: true,
+          escalations: [...(current.escalations || []), handoffRecord],
+        };
+
+        const next = tickets.map((t) =>
+          t.id === current.id ? updatedTicket : t,
+        );
+
+        if (persist(next)) {
+          openEditor(updatedTicket);
+          render();
+          message.textContent =
+            "Escalated " + ticketId(current.id) + " to " + targetTeam + ".";
+        }
+      });
+
+      render();
+    </script>
+  </body>
+</html>
